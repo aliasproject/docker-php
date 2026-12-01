@@ -57,12 +57,15 @@ RUN set -eux; \
     rustup component add rustfmt clippy; \
     # The official image leaves RUSTUP_HOME world-writable so any user can
     # install a toolchain or component (an app's rust-toolchain.toml can ask
-    # for one); keep that true for what was just added as root.
-    chmod -R a+w "$RUSTUP_HOME"; \
+    # for one); keep that true for what was just added as root. Only the
+    # files that aren't yet: a chmod on the rest could copy the whole
+    # toolchain into this layer.
+    find "$RUSTUP_HOME" ! -perm -o+w -exec chmod a+w {} +; \
     \
-    # tini runs as PID 1, so `docker stop` (and Ingot's idle stop) reaches
-    # laravel dev and its nodemon and cargo children instead of waiting out
-    # the timeout and killing them mid-build.
+    # tini runs as PID 1 and (with -g) passes signals to the whole process
+    # group, so `docker stop` (and Ingot's idle stop) reaches laravel dev
+    # and its nodemon and cargo children instead of waiting out the timeout
+    # and killing them mid-build.
     apt-get update; \
     apt-get install -y --no-install-recommends tini; \
     rm -rf /var/lib/apt/lists/*; \
@@ -99,5 +102,5 @@ COPY docker-entrypoint /usr/local/bin/docker-entrypoint
 
 EXPOSE 80
 
-ENTRYPOINT ["tini", "--", "docker-entrypoint"]
+ENTRYPOINT ["tini", "-g", "--", "docker-entrypoint"]
 CMD ["laravel", "dev"]
