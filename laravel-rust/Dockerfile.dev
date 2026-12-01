@@ -55,6 +55,17 @@ RUN set -eux; \
     laravel --version; \
     \
     rustup component add rustfmt clippy; \
+    # The official image leaves RUSTUP_HOME world-writable so any user can
+    # install a toolchain or component (an app's rust-toolchain.toml can ask
+    # for one); keep that true for what was just added as root.
+    chmod -R a+w "$RUSTUP_HOME"; \
+    \
+    # tini runs as PID 1, so `docker stop` (and Ingot's idle stop) reaches
+    # laravel dev and its nodemon and cargo children instead of waiting out
+    # the timeout and killing them mid-build.
+    apt-get update; \
+    apt-get install -y --no-install-recommends tini; \
+    rm -rf /var/lib/apt/lists/*; \
     \
     # Ingot mounts shared volumes at these folders so downloaded crates and
     # compiled dependencies outlive the container (new Laravel for Rust apps
@@ -62,7 +73,7 @@ RUN set -eux; \
     # volume takes the ownership and mode of the folder it is mounted on,
     # and the container runs as the host user's UID in group 0, so the
     # folders must exist here, writable by group 0. (The rest of CARGO_HOME
-    # and RUSTUP_HOME is already world-writable in the official image.)
+    # is already world-writable in the official image.)
     mkdir -p "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/build"; \
     chgrp 0 "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/build"; \
     chmod 2775 "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/build"; \
@@ -88,5 +99,5 @@ COPY docker-entrypoint /usr/local/bin/docker-entrypoint
 
 EXPOSE 80
 
-ENTRYPOINT ["docker-entrypoint"]
+ENTRYPOINT ["tini", "--", "docker-entrypoint"]
 CMD ["laravel", "dev"]
