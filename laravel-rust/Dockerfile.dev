@@ -61,10 +61,11 @@ RUN set -eux; \
     # set Cargo's build-dir to {cargo-cache-home}/build/laravel-rust). A new
     # volume takes the ownership and mode of the folder it is mounted on,
     # and the container runs as the host user's UID in group 0, so the
-    # folders must exist here, writable by group 0.
+    # folders must exist here, writable by group 0. (The rest of CARGO_HOME
+    # and RUSTUP_HOME is already world-writable in the official image.)
     mkdir -p "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/build"; \
-    chgrp -R 0 "$CARGO_HOME" "$RUSTUP_HOME"; \
-    chmod -R g+rwX "$CARGO_HOME" "$RUSTUP_HOME"; \
+    chgrp 0 "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/build"; \
+    chmod 2775 "$CARGO_HOME/registry" "$CARGO_HOME/git" "$CARGO_HOME/build"; \
     \
     # A home for whatever UID the container runs as: npm's cache and the
     # Laravel CLI's config live under $HOME.
