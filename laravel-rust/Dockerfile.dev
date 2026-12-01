@@ -2,8 +2,11 @@
 #
 # Development image for Laravel for Rust apps (the laravel-rust crate), as
 # Ingot runs them: the project is bind-mounted at /app and `laravel dev`
-# serves it, rebuilding and restarting on every change to src/, Cargo.toml,
-# Cargo.lock or .env, with Vite for templates and assets.
+# serves it. That command runs the app's `npm run dev`, which in a new
+# Laravel for Rust app restarts `cargo run` on every change to src/,
+# Cargo.toml, Cargo.lock or .env, runs a queue worker, and runs Vite.
+#
+# Build context: this folder.
 #
 # Not for production: a Laravel for Rust app ships as one release binary
 # (see the app's own Dockerfile).
@@ -35,10 +38,12 @@ RUN set -eux; \
     ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx; \
     node --version; npm --version; \
     \
-    case "$TARGETARCH" in \
+    # TARGETARCH is only set by BuildKit; the legacy builder leaves it empty.
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    case "$arch" in \
         amd64) target=x86_64-unknown-linux-gnu; sha256=$LARAVEL_CLI_SHA256_AMD64 ;; \
         arm64) target=aarch64-unknown-linux-gnu; sha256=$LARAVEL_CLI_SHA256_ARM64 ;; \
-        *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+        *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac; \
     archive="laravel-cli-$target.tar.xz"; \
     curl -fsSLo "/tmp/$archive" "https://github.com/laravel/cli-releases/releases/download/v$LARAVEL_CLI_VERSION/$archive"; \
@@ -78,6 +83,9 @@ WORKDIR /app
 # user. Without Ingot, pass --user "$(id -u):0" for the same.
 USER 1000:0
 
+COPY docker-entrypoint /usr/local/bin/docker-entrypoint
+
 EXPOSE 80
 
+ENTRYPOINT ["docker-entrypoint"]
 CMD ["laravel", "dev"]

@@ -1,0 +1,18 @@
+#!/bin/sh
+# `laravel dev` runs the app's `npm run dev` (server, queue worker and Vite
+# under concurrently and nodemon), so it needs node_modules, and nothing
+# else installs them in a project that was cloned rather than made with
+# `laravel new`. Install them once, when they're missing; after a lockfile
+# change, run `npm ci` in the container yourself.
+set -e
+
+if [ -f package.json ] && [ ! -d node_modules ]; then
+    echo "docker-entrypoint: node_modules is missing, installing it" >&2
+    if [ -f package-lock.json ]; then
+        npm ci --no-audit --no-fund
+    else
+        npm install --no-audit --no-fund
+    fi
+fi
+
+exec "$@"
